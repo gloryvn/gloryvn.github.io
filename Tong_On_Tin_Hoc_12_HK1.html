@@ -376,8 +376,9 @@
     .callout-trap .callout-icon, .callout-trap .callout-label { color: var(--amber); }
 
     .figure-box { background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.85rem; margin: 1rem 0; text-align: center; }
-    .figure-box svg { width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 8px; cursor: zoom-in; }
-    .figure-caption { margin-top: 0.5rem; font-size: 0.83rem; color: var(--ink-muted); display: inline-flex; align-items: center; gap: 0.35rem; }
+    .figure-box > svg { width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 8px; cursor: zoom-in; }
+    .figure-caption { margin-top: 0.5rem; font-size: 0.83rem; color: var(--ink-muted); display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; cursor: zoom-in; }
+    .figure-caption svg { width: 16px; height: 16px; flex-shrink: 0; display: inline-block; }
 
     .photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin: 1rem 0; }
     .photo-card { background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; display: flex; flex-direction: column; }
@@ -2117,7 +2118,8 @@ Toán học: ax&lt;sup&gt;2&lt;/sup&gt; + bx + c = 0&lt;/p&gt;</code></pre>
       if (recallMode && e.target.classList.contains("kw")) e.target.classList.toggle("revealed");
       const pop = document.getElementById("settingsPopover"), sb = document.getElementById("settingsBtn");
       if (!pop.classList.contains("hidden") && !pop.contains(e.target) && !sb.contains(e.target)) closeSettingsPopover();
-      const svg = e.target.closest(".figure-box svg"); if (svg) openLightboxSvg(svg);
+      const svg = e.target.closest(".figure-box > svg"); if (svg) openLightboxSvg(svg);
+      const figCap = e.target.closest(".figure-caption"); if (figCap) { const targetSvg = figCap.parentElement && figCap.parentElement.querySelector(":scope > svg"); if (targetSvg) openLightboxSvg(targetSvg); }
     });
     document.addEventListener("keydown", e => {
       const tag = (e.target && e.target.tagName) || "", typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
