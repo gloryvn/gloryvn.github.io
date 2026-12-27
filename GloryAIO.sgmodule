@@ -10,6 +10,14 @@ AND,((DOMAIN-SUFFIX,spotify.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN-SUFFIX,soundcloud.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN-SUFFIX,truecaller.com), (PROTOCOL,UDP)),REJECT
 
+# === Chặn tên miền quảng cáo lõi YouTube / Google Ads ===
+DOMAIN,ad.doubleclick.net,REJECT
+DOMAIN,googleads.g.doubleclick.net,REJECT
+DOMAIN,pagead2.googlesyndication.com,REJECT
+DOMAIN,ade.googlesyndication.com,REJECT
+DOMAIN,tpc.googlesyndication.com,REJECT
+DOMAIN-SUFFIX,ads.youtube.com,REJECT
+
 [Header Rewrite]
 # === RevenueCat & Spotify tránh mã 304 Not Modified ===
 ^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/?(.*?)*$) header-del x-revenuecat-etag
@@ -17,23 +25,25 @@ AND,((DOMAIN-SUFFIX,truecaller.com), (PROTOCOL,UDP)),REJECT
 http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$ header-del if-none-match
 
 [URL Rewrite]
-# === YouTube Ad Requests ===
-^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad _ reject-200
-^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads _ reject-200
-^https?:\/\/(www|s)\.youtube\.com\/(pagead|ptracking) _ reject-200
+# === YouTube Mid-Roll (player/ad_break) & Ad Requests ===
+^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
+^https?:\/\/(www|m)\.youtube\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
+^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?|initplayback\?.*ack)).+&oad _ reject-200
+^https?:\/\/(www|m|s)\.youtube\.com\/api\/stats\/(ads|atr) _ reject-200
+^https?:\/\/(www|m|s)\.youtube\.com\/(pagead|ptracking) _ reject-200
 ^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?adcontext _ reject-200
 (^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads).+?)&ctier=L(&.+?),ctier,(.+) $1$2$3 302
-
-[Map Local]
-^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&oad data-type=text data="" status-code=200
 
 [Script]
 # === 1. Locket Gold (RevenueCat) ===
 revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/DungHoang120401/Nobita/refs/heads/main/Scripts/Locket_Gold.js, requires-body=true, max-size=-1, timeout=60
 deleteHeader = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/DungHoang120401/Nobita/refs/heads/main/Scripts/LKG_delete_header.js, timeout=60
 
-# === 2. YouTube AdBlock & PiP / Background Play ===
-youtube.response = type=http-response, pattern=^https:\/\/youtubei\.googleapis\.com\/(youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch))(\?(.*))?$, script-path=https://raw.githubusercontent.com/Maasea/sgmodule/master/Script/Youtube/youtube.response.js, requires-body=1, binary-body-mode=1, max-size=-1, timeout=60
+# === 2. YouTube AdBlock (Onesie/UMP Local + Mid-Roll + PiP / Background Play) ===
+youtube.response = type=http-response, pattern=^https:\/\/youtubei\.googleapis\.com\/(youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|log_event|config))(\?(.*))?$, script-path=https://raw.githubusercontent.com/Maasea/sgmodule/2ead6ff5950d7722c4aa6658998904ef78eee531/Script/Youtube/youtube.response.js, requires-body=1, binary-body-mode=1, max-size=-1, timeout=60
+youtube.request.log_event = type=http-request, pattern=^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/log_event(\?.*)?$, script-path=https://raw.githubusercontent.com/Maasea/sgmodule/2ead6ff5950d7722c4aa6658998904ef78eee531/Script/Youtube/youtube.request.js, requires-body=0, timeout=60
+youtube.request.init = type=http-request, pattern=^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback\?(?:[^&]+&)*ack(?:=[^&]*)?(?:&.*)?$, script-path=https://raw.githubusercontent.com/Maasea/sgmodule/2ead6ff5950d7722c4aa6658998904ef78eee531/Script/Youtube/youtube.request.js, requires-body=1, binary-body-mode=1, max-size=-1, timeout=60
+youtube.response.init = type=http-response, pattern=^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback\?(?:[^&]+&)*ack(?:=[^&]*)?(?:&.*)?$, script-path=https://raw.githubusercontent.com/Maasea/sgmodule/2ead6ff5950d7722c4aa6658998904ef78eee531/Script/Youtube/youtube.ump.js, requires-body=1, binary-body-mode=1, max-size=-1, timeout=60
 
 # === 3. Spotify Premium ===
 spotify-json = type=http-request, pattern=^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/, script-path=https://raw.githubusercontent.com/app2smile/rules/master/js/spotify-json.js, requires-body=0, timeout=60
@@ -51,4 +61,4 @@ Sub-Store Simple = type=http-request, pattern=^https?:\/\/sub\.store, script-pat
 Sub-Store Sync = type=cron, cronexp="0 0 * * *", wake-system=1, timeout=120, script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/cron-sync-artifacts.min.js
 
 [MITM]
-hostname = %APPEND% api.revenuecat.com, *.googlevideo.com, www.youtube.com, s.youtube.com, youtubei.googleapis.com, spclient.wg.spotify.com, *-spclient.spotify.com, api-mobile.soundcloud.com, premium*.truecaller.com, sub.store
+hostname = %APPEND% api.revenuecat.com, *.googlevideo.com, www.youtube.com, m.youtube.com, s.youtube.com, youtubei.googleapis.com, spclient.wg.spotify.com, *-spclient.spotify.com, api-mobile.soundcloud.com, premium*.truecaller.com, sub.store
